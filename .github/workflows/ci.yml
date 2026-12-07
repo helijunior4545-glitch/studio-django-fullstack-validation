@@ -1,0 +1,48 @@
+name: Django PostgreSQL acceptance
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  django:
+    strategy:
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable-ci-password
+          POSTGRES_DB: studio
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 3s --health-retries 15
+    env:
+      SECRET_KEY: ci-only-secret-key-not-for-runtime-0123456789
+      ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DATABASE_URL: postgresql://postgres:disposable-ci-password@127.0.0.1:5432/studio
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python manage.py check
+      - run: python manage.py makemigrations --check --dry-run
+      - run: python manage.py migrate --noinput
+        env:
+          DJANGO_SUPERUSER_USERNAME: ci-admin
+          DJANGO_SUPERUSER_PASSWORD: CI-Only-Disposable-Admin-47!x
+      - run: python manage.py shell -c 'from django.contrib.auth import get_user_model; u=get_user_model().objects.get(username="ci-admin"); assert u.is_superuser and u.check_password("CI-Only-Disposable-Admin-47!x")'
+      - run: python manage.py collectstatic --noinput
+      - run: python manage.py test --noinput -v 2
+      - run: |
+          gunicorn config.wsgi:application --bind 127.0.0.1:8000 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          curl --retry 10 --retry-connrefused --retry-delay 1 --fail http://127.0.0.1:8000/health/ready | python -c 'import json,sys; data=json.load(sys.stdin); assert data["postgresql_verified"] and data["schema_ready"]'
+          curl --fail http://127.0.0.1:8000/static/inventory/app.css >/dev/null
+          curl --fail http://127.0.0.1:8000/static/admin/css/base.css >/dev/null

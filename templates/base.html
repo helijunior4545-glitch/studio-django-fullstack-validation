@@ -1,0 +1,4 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Studio Inventory</title><link rel="stylesheet" href="{% static 'inventory/app.css' %}"></head>
+<body><header><a class="brand" href="/">STUDIO / INVENTORY</a><nav>{% if user.is_authenticated %}<span>{{ user.username }}</span>{% if user.is_superuser %}<a href="/admin/">Admin</a>{% endif %}<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="secondary">Sign out</button></form>{% endif %}</nav></header>
+<main>{% block content %}{% endblock %}</main><footer>LOJASNOVA STUDIO · FULL-STACK VALIDATION · V1.0.0</footer></body></html>

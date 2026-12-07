@@ -1,0 +1,1 @@
+{% extends "base.html" %}{% block content %}<section class="panel narrow"><span class="eyebrow">SECURE WORKSPACE</span><h1>Sign in</h1><p>Access your inventory and orders.</p><form method="post">{% csrf_token %}{{ form.as_p }}{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}<button>Sign in</button></form></section>{% endblock %}
